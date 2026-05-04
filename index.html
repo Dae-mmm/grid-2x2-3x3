@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generatore Griglia Foto 3x3</title>
+    
+    <!-- Includo Tailwind CSS per lo stile -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Utilizzo html-to-image invece di html2canvas per il perfetto supporto delle ombre -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html-to-image/1.11.11/html-to-image.min.js"></script>
+
+    <style>
+        /* Stili aggiuntivi per il drag & drop */
+        .cell {
+            transition: all 0.2s ease;
+        }
+        .cell.drag-over {
+            transform: scale(0.95);
+            opacity: 0.8;
+            border-radius: 8px;
+        }
+        .draggable-image {
+            cursor: grab;
+            transition: opacity 0.2s;
+        }
+        .draggable-image:active {
+            cursor: grabbing;
+        }
+        .dragging {
+            opacity: 0.4;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen font-sans text-gray-800">
+
+    <div class="max-w-6xl mx-auto p-4 md:p-8 flex flex-col md:flex-row gap-8 items-start">
+        
+        <!-- PANNELLO DI CONTROLLO -->
+        <div class="w-full md:w-1/3 bg-white p-6 rounded-2xl shadow-lg shrink-0">
+            <h1 class="text-2xl font-bold mb-6 text-indigo-600">Generatore Griglia 3x3</h1>
+            
+            <div class="space-y-6">
+                <!-- Upload Foto -->
+                <div>
+                    <label class="block text-sm font-semibold mb-1">1. Carica le tue foto</label>
+                    <p class="text-xs text-gray-500 mb-3">Fino a 4 foto = griglia 2x2. Da 5 a 9 foto = griglia 3x3.</p>
+                    <input type="file" id="imageInput" multiple accept="image/*" class="block w-full text-sm text-slate-500
+                        file:mr-4 file:py-2 file:px-4
+                        file:rounded-full file:border-0
+                        file:text-sm file:font-semibold
+                        file:bg-indigo-50 file:text-indigo-700
+                        hover:file:bg-indigo-100 cursor-pointer"
+                    >
+                    <button id="clearBtn" class="mt-2 text-sm text-red-500 hover:text-red-700 underline hidden">Svuota griglia</button>
+                </div>
+
+                <!-- Controlli Stile -->
+                <div class="pt-4 border-t border-gray-100">
+                    <label class="block text-sm font-semibold mb-2">2. Personalizza Stile</label>
+                    
+                    <div class="mb-4">
+                        <div class="flex justify-between text-sm mb-1">
+                            <span>Bordo Esterno</span>
+                            <span id="outerBorderVal">10px</span>
+                        </div>
+                        <input type="range" id="outerBorder" min="0" max="50" value="10" class="w-full accent-indigo-600">
+                    </div>
+
+                    <div class="mb-4">
+                        <div class="flex justify-between text-sm mb-1">
+                            <span>Spazio Interno (Gap)</span>
+                            <span id="innerGapVal">5px</span>
+                        </div>
+                        <input type="range" id="innerGap" min="0" max="50" value="5" class="w-full accent-indigo-600">
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="block text-sm mb-1">Colore Sfondo/Bordi</label>
+                        <div class="flex items-center gap-3">
+                            <input type="color" id="borderColor" value="#ffffff" class="h-10 w-20 cursor-pointer rounded border border-gray-200">
+                            <span class="text-xs text-gray-500">Scegli il colore di riempimento</span>
+                        </div>
+                    </div>
+
+                    <!-- Bordi Arrotondati (NUOVO) -->
+                    <div class="pt-4 border-t border-gray-100">
+                        <label class="flex items-center gap-2 text-sm font-semibold mb-2 cursor-pointer">
+                            <input type="checkbox" id="enableRadius" class="w-4 h-4 accent-indigo-600 rounded cursor-pointer">
+                            Abilita Bordi Arrotondati
+                        </label>
+                        <div id="radiusSettings" class="hidden pl-6 space-y-4 mt-3">
+                            <div class="flex flex-col gap-2 text-sm text-gray-700">
+                                <label class="flex items-center gap-2 cursor-pointer">
+                                    <input type="radio" name="radiusMode" value="all" checked class="accent-indigo-600 w-4 h-4"> 
+                                    Tutte le foto singole
+                                </label>
+                                <label class="flex items-center gap-2 cursor-pointer">
+                                    <input type="radio" name="radiusMode" value="outer" class="accent-indigo-600 w-4 h-4"> 
+                                    Solo i 4 spigoli esterni
+                                </label>
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-xs mb-1 text-gray-500">
+                                    <span>Livello Stondatura</span>
+                                    <span id="radiusValText">20px</span>
+                                </div>
+                                <input type="range" id="radiusValue" min="0" max="150" value="20" class="w-full accent-indigo-600">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Ombra (NUOVO) -->
+                    <div class="pt-4 border-t border-gray-100">
+                        <label class="flex items-center gap-2 text-sm font-semibold mb-2 cursor-pointer">
+                            <input type="checkbox" id="enableShadow" class="w-4 h-4 accent-indigo-600 rounded cursor-pointer">
+                            Abilita Ombra (Drop Shadow)
+                        </label>
+                        <div id="shadowSettings" class="hidden pl-6 space-y-3 mt-3">
+                            <div class="flex flex-col gap-2 text-sm text-gray-700 mb-3">
+                                <label class="flex items-center gap-2 cursor-pointer">
+                                    <input type="radio" name="shadowMode" value="external" checked class="accent-indigo-600 w-4 h-4">
+                                    Ombra Esterna
+                                </label>
+                                <label class="flex items-center gap-2 cursor-pointer">
+                                    <input type="radio" name="shadowMode" value="internal" class="accent-indigo-600 w-4 h-4">
+                                    Ombra Interna
+                                </label>
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-xs mb-1 text-gray-500"><span>Angolo</span><span id="shadowAngleText">45°</span></div>
+                                <input type="range" id="shadowAngle" min="0" max="360" value="45" class="w-full accent-indigo-600">
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-xs mb-1 text-gray-500"><span>Distanza</span><span id="shadowDistanceText">10px</span></div>
+                                <input type="range" id="shadowDistance" min="0" max="50" value="10" class="w-full accent-indigo-600">
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-xs mb-1 text-gray-500"><span>Sfocatura (Blur)</span><span id="shadowBlurText">15px</span></div>
+                                <input type="range" id="shadowBlur" min="0" max="100" value="15" class="w-full accent-indigo-600">
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-xs mb-1 text-gray-500"><span>Opacità</span><span id="shadowOpacityText">50%</span></div>
+                                <input type="range" id="shadowOpacity" min="0" max="100" value="50" class="w-full accent-indigo-600">
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <input type="color" id="shadowColor" value="#000000" class="h-8 w-16 cursor-pointer rounded border border-gray-200">
+                                <span class="text-xs text-gray-500">Colore ombra</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Azioni -->
+                <div class="pt-4 border-t border-gray-100 space-y-3">
+                    <label class="block text-sm font-semibold mb-2">3. Salva o Condividi</label>
+                    
+                    <button id="exportBtn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-xl flex justify-center items-center gap-2 transition-colors shadow-md">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 256 256"><path d="M216,112v96a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V112A16,16,0,0,1,56,96H80a8,8,0,0,1,0,16H56v96H200V112H176a8,8,0,0,1,0-16h24A16,16,0,0,1,216,112ZM93.66,69.66,120,43.31V136a8,8,0,0,0,16,0V43.31l26.34,26.35a8,8,0,0,0,11.32-11.32l-40-40a8,8,0,0,0-11.32,0l-40,40A8,8,0,0,0,93.66,69.66Z"></path></svg>
+                        Scarica Immagine
+                    </button>
+                    
+                    <button id="shareBtn" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-bold py-3 px-4 rounded-xl flex justify-center items-center gap-2 transition-colors shadow-md">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 256 256"><path d="M176,160a40,40,0,0,0-28.73,12l-61-34.82a39.46,39.46,0,0,0,0-18.42l61-34.82A40,40,0,1,0,136,56a39.46,39.46,0,0,0,0,9.21l-61,34.82a40,40,0,1,0,0,55.94l61,34.82A40,40,0,1,0,176,160Zm0-120a24,24,0,1,1-24,24A24,24,0,0,1,176,40ZM80,152a24,24,0,1,1,24-24A24,24,0,0,1,80,152Zm96,64a24,24,0,1,1,24-24A24,24,0,0,1,176,216Z"></path></svg>
+                        Condividi...
+                    </button>
+                    <p id="shareStatus" class="text-xs text-center text-gray-500 hidden"></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- AREA DI ANTEPRIMA (GRIGLIA) -->
+        <div class="w-full md:w-2/3 flex justify-center items-center bg-gray-200 rounded-2xl border-2 border-dashed border-gray-300 p-4 md:p-10 min-h-[500px] overflow-hidden">
+            
+            <!-- Il contenitore che verrà esportato. Il suo padding accoglierà dinamicamente l'ombra -->
+            <div id="exportArea" class="w-full max-w-[600px] aspect-square flex justify-center items-center transition-all duration-300" style="background-color: transparent; padding: 0px;">
+                
+                <!-- Il frame visibile su cui agiscono sfondo, bordi e ombra -->
+                <div id="gridFrame" class="w-full h-full transition-all duration-300" style="background-color: #ffffff; padding: 10px;">
+                    <div id="grid" class="w-full h-full grid" style="gap: 5px;">
+                        <!-- Le celle generate dinamicamente da JS -->
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const grid = document.getElementById('grid');
+            const exportArea = document.getElementById('exportArea');
+            const gridFrame = document.getElementById('gridFrame');
+            const imageInput = document.getElementById('imageInput');
+            const clearBtn = document.getElementById('clearBtn');
+            
+            // Controlli UI
+            const outerBorder = document.getElementById('outerBorder');
+            const outerBorderVal = document.getElementById('outerBorderVal');
+            const innerGap = document.getElementById('innerGap');
+            const innerGapVal = document.getElementById('innerGapVal');
+            const borderColor = document.getElementById('borderColor');
+            
+            // Nuovi Controlli UI per Radius e Ombra
+            const enableRadius = document.getElementById('enableRadius');
+            const radiusSettings = document.getElementById('radiusSettings');
+            const radiusValue = document.getElementById('radiusValue');
+            const radiusValText = document.getElementById('radiusValText');
+            const radiusModes = document.querySelectorAll('input[name="radiusMode"]');
+
+            const enableShadow = document.getElementById('enableShadow');
+            const shadowSettings = document.getElementById('shadowSettings');
+            const shadowModes = document.querySelectorAll('input[name="shadowMode"]');
+            const shadowAngle = document.getElementById('shadowAngle');
+            const shadowDistance = document.getElementById('shadowDistance');
+            const shadowBlur = document.getElementById('shadowBlur');
+            const shadowOpacity = document.getElementById('shadowOpacity');
+            const shadowColor = document.getElementById('shadowColor');
+
+            // Bottoni Export
+            const exportBtn = document.getElementById('exportBtn');
+            const shareBtn = document.getElementById('shareBtn');
+            const shareStatus = document.getElementById('shareStatus');
+
+            let draggedItem = null;
+            let gridMode = 9; // Può essere 4 (2x2) o 9 (3x3)
+
+            // Inizializza le celle vuote
+            function initGrid() {
+                grid.innerHTML = '';
+                
+                // Imposta le classi Tailwind per la griglia in base al numero di foto
+                if (gridMode === 4) {
+                    grid.className = 'w-full h-full grid grid-cols-2 grid-rows-2';
+                } else {
+                    grid.className = 'w-full h-full grid grid-cols-3 grid-rows-3';
+                }
+
+                for (let i = 0; i < gridMode; i++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell flex justify-center items-center overflow-hidden relative w-full h-full transition-all duration-300';
+                    cell.dataset.index = i;
+                    
+                    // Container per l'immagine o segnaposto
+                    const imgContainer = document.createElement('div');
+                    imgContainer.className = 'img-container w-full h-full flex justify-center items-center bg-gray-100';
+                    imgContainer.innerHTML = `<span class="text-gray-300 text-3xl font-bold pointer-events-none">${i + 1}</span>`;
+                    
+                    // Overlay per l'ombra interna
+                    const overlay = document.createElement('div');
+                    overlay.className = 'overlay absolute inset-0 pointer-events-none transition-all duration-300 z-10';
+                    
+                    cell.appendChild(imgContainer);
+                    cell.appendChild(overlay);
+
+                    // Eventi per il Drag & Drop sulla cella
+                    cell.addEventListener('dragover', handleDragOver);
+                    cell.addEventListener('dragenter', handleDragEnter);
+                    cell.addEventListener('dragleave', handleDragLeave);
+                    cell.addEventListener('drop', handleDrop);
+                    
+                    grid.appendChild(cell);
+                }
+                // Applica lo stile dei bordi arrotondati e ombra alle nuove celle se abilitati
+                if (typeof updateRadius === 'function') updateRadius();
+                if (typeof updateShadow === 'function') updateShadow();
+            }
+
+            // Adegua la dimensione della griglia dinamicamente
+            function adjustGridSize(totalImages) {
+                let newMode = totalImages <= 4 ? 4 : 9;
+                if (newMode !== gridMode) {
+                    // Salva le immagini correnti
+                    const existingSrcs = [];
+                    document.querySelectorAll('.cell .img-container img').forEach(img => existingSrcs.push(img.src));
+                    
+                    gridMode = newMode;
+                    initGrid();
+
+                    // Ripristina le immagini
+                    const cells = document.querySelectorAll('.cell');
+                    existingSrcs.forEach((src, i) => {
+                        if (i < cells.length) createImageInCell(cells[i], src);
+                    });
+                }
+            }
+
+            // Gestione caricamento immagini
+            imageInput.addEventListener('change', (e) => {
+                const files = Array.from(e.target.files).slice(0, 9); // Prende max 9 foto
+                
+                // Controlla quante foto ci sono già e adegua la griglia
+                const existingImagesCount = document.querySelectorAll('.cell .img-container img').length;
+                const totalImages = existingImagesCount + files.length;
+                adjustGridSize(totalImages);
+
+                const cells = document.querySelectorAll('.cell');
+                
+                // Cerca la prima cella vuota
+                let startIndex = 0;
+                for (let i = 0; i < cells.length; i++) {
+                    if (!cells[i].querySelector('img')) {
+                        startIndex = i;
+                        break;
+                    }
+                }
+
+                files.forEach((file, index) => {
+                    const cellIndex = startIndex + index;
+                    if (cellIndex < gridMode) {
+                        const reader = new FileReader();
+                        reader.onload = (event) => {
+                            createImageInCell(cells[cellIndex], event.target.result);
+                        };
+                        reader.readAsDataURL(file);
+                    }
+                });
+
+                if (files.length > 0) clearBtn.classList.remove('hidden');
+                // Resetta l'input per permettere di ricaricare gli stessi file
+                e.target.value = ''; 
+            });
+
+            // Crea o aggiorna l'immagine in una cella
+            function createImageInCell(cell, src) {
+                const container = cell.querySelector('.img-container');
+                container.innerHTML = ''; // Rimuove il numero segnaposto
+                const img = document.createElement('img');
+                img.src = src;
+                img.className = 'draggable-image w-full h-full object-cover pointer-events-auto';
+                img.draggable = true;
+                
+                // Eventi per trascinare l'immagine
+                img.addEventListener('dragstart', handleDragStart);
+                img.addEventListener('dragend', handleDragEnd);
+                
+                container.appendChild(img);
+            }
+
+            // --- FUNZIONI DRAG & DROP ---
+
+            function handleDragStart(e) {
+                draggedItem = this;
+                setTimeout(() => this.classList.add('dragging'), 0);
+            }
+
+            function handleDragEnd(e) {
+                this.classList.remove('dragging');
+                draggedItem = null;
+                document.querySelectorAll('.cell').forEach(c => c.classList.remove('drag-over'));
+            }
+
+            function handleDragOver(e) {
+                e.preventDefault(); // Necessario per permettere il drop
+            }
+
+            function handleDragEnter(e) {
+                e.preventDefault();
+                if (this !== draggedItem.parentNode) {
+                    this.classList.add('drag-over');
+                }
+            }
+
+            function handleDragLeave(e) {
+                this.classList.remove('drag-over');
+            }
+
+            function handleDrop(e) {
+                e.preventDefault();
+                this.classList.remove('drag-over');
+                
+                if (!draggedItem) return;
+
+                const sourceContainer = draggedItem.parentNode;
+                const targetContainer = this.querySelector('.img-container');
+
+                if (sourceContainer !== targetContainer) {
+                    const existingImg = targetContainer.querySelector('img');
+                    
+                    // Scambia le immagini
+                    if (existingImg) {
+                        sourceContainer.appendChild(existingImg);
+                    } else {
+                        // Se la cella di destinazione è vuota, ripristina il numero nella cella sorgente
+                        const sourceCell = sourceContainer.closest('.cell');
+                        sourceContainer.innerHTML = `<span class="text-gray-300 text-3xl font-bold pointer-events-none">${parseInt(sourceCell.dataset.index) + 1}</span>`;
+                    }
+                    targetContainer.innerHTML = '';
+                    targetContainer.appendChild(draggedItem);
+                }
+            }
+
+            // --- CONTROLLI STILE ---
+
+            outerBorder.addEventListener('input', (e) => {
+                const val = e.target.value + 'px';
+                gridFrame.style.padding = val;
+                outerBorderVal.textContent = val;
+            });
+
+            innerGap.addEventListener('input', (e) => {
+                const val = e.target.value + 'px';
+                grid.style.gap = val;
+                innerGapVal.textContent = val;
+            });
+
+            borderColor.addEventListener('input', (e) => {
+                gridFrame.style.backgroundColor = e.target.value;
+            });
+
+            // --- NUOVE FUNZIONI: BORDER RADIUS E OMBRA ---
+            
+            function updateRadius() {
+                const val = radiusValue.value + 'px';
+                const mode = document.querySelector('input[name="radiusMode"]:checked').value;
+                const cells = document.querySelectorAll('.cell');
+
+                // Rimuovi dal frame principale in ogni caso (ora si applica alle celle)
+                gridFrame.style.borderRadius = '';
+                gridFrame.style.overflow = '';
+                
+                // Resetta tutte le celle e relativi overlay
+                cells.forEach(c => {
+                    c.style.borderRadius = '';
+                    c.style.borderTopLeftRadius = '';
+                    c.style.borderTopRightRadius = '';
+                    c.style.borderBottomLeftRadius = '';
+                    c.style.borderBottomRightRadius = '';
+                    
+                    const overlay = c.querySelector('.overlay');
+                    if (overlay) {
+                        overlay.style.borderRadius = '';
+                        overlay.style.borderTopLeftRadius = '';
+                        overlay.style.borderTopRightRadius = '';
+                        overlay.style.borderBottomLeftRadius = '';
+                        overlay.style.borderBottomRightRadius = '';
+                    }
+                });
+
+                if (!enableRadius.checked) return;
+                
+                if (mode === 'outer') {
+                    // Solo gli spigoli esterni delle foto agli angoli in base alla griglia
+                    if (gridMode === 4) {
+                        if (cells[0]) { cells[0].style.borderTopLeftRadius = val; cells[0].querySelector('.overlay').style.borderTopLeftRadius = val; }
+                        if (cells[1]) { cells[1].style.borderTopRightRadius = val; cells[1].querySelector('.overlay').style.borderTopRightRadius = val; }
+                        if (cells[2]) { cells[2].style.borderBottomLeftRadius = val; cells[2].querySelector('.overlay').style.borderBottomLeftRadius = val; }
+                        if (cells[3]) { cells[3].style.borderBottomRightRadius = val; cells[3].querySelector('.overlay').style.borderBottomRightRadius = val; }
+                    } else {
+                        if (cells[0]) { cells[0].style.borderTopLeftRadius = val; cells[0].querySelector('.overlay').style.borderTopLeftRadius = val; }
+                        if (cells[2]) { cells[2].style.borderTopRightRadius = val; cells[2].querySelector('.overlay').style.borderTopRightRadius = val; }
+                        if (cells[6]) { cells[6].style.borderBottomLeftRadius = val; cells[6].querySelector('.overlay').style.borderBottomLeftRadius = val; }
+                        if (cells[8]) { cells[8].style.borderBottomRightRadius = val; cells[8].querySelector('.overlay').style.borderBottomRightRadius = val; }
+                    }
+                } else {
+                    // Tutte le foto
+                    cells.forEach(c => {
+                        c.style.borderRadius = val;
+                        const overlay = c.querySelector('.overlay');
+                        if (overlay) overlay.style.borderRadius = val;
+                    });
+                }
+            }
+
+            function hexToRgba(hex, opacity) {
+                let r = parseInt(hex.slice(1, 3), 16),
+                    g = parseInt(hex.slice(3, 5), 16),
+                    b = parseInt(hex.slice(5, 7), 16);
+                return `rgba(${r}, ${g}, ${b}, ${opacity / 100})`;
+            }
+
+            function updateShadow() {
+                const cells = document.querySelectorAll('.cell');
+                
+                // Rimuovi ombre precedenti dal contenitore genitore
+                gridFrame.style.boxShadow = 'none';
+                exportArea.style.padding = '0px';
+
+                if (!enableShadow.checked) {
+                    cells.forEach(c => {
+                        c.style.boxShadow = 'none';
+                        const overlay = c.querySelector('.overlay');
+                        if(overlay) overlay.style.boxShadow = 'none';
+                    });
+                    return;
+                }
+
+                const angle = parseFloat(shadowAngle.value);
+                const dist = parseFloat(shadowDistance.value);
+                const blur = parseFloat(shadowBlur.value);
+                const opacity = parseFloat(shadowOpacity.value);
+                const color = shadowColor.value;
+                const mode = document.querySelector('input[name="shadowMode"]:checked').value;
+
+                // Aggiorna testi UI
+                document.getElementById('shadowAngleText').textContent = angle + '°';
+                document.getElementById('shadowDistanceText').textContent = dist + 'px';
+                document.getElementById('shadowBlurText').textContent = blur + 'px';
+                document.getElementById('shadowOpacityText').textContent = opacity + '%';
+
+                // Calcolo spostamento da angolo e distanza
+                const rad = angle * Math.PI / 180;
+                const x = (Math.cos(rad) * dist).toFixed(1);
+                const y = (Math.sin(rad) * dist).toFixed(1);
+                
+                const rgba = hexToRgba(color, opacity);
+                
+                // Mantiene uno spazio sicuro per non tagliare l'ombra esterna nell'esportazione
+                if (mode === 'external') {
+                    const maxPadding = Math.ceil(Math.max(Math.abs(x), Math.abs(y)) + blur + 10);
+                    exportArea.style.padding = maxPadding + 'px';
+                } else {
+                    exportArea.style.padding = '0px';
+                }
+
+                // Applica l'ombra alle singole celle
+                cells.forEach(c => {
+                    const overlay = c.querySelector('.overlay');
+                    if (mode === 'internal') {
+                        c.style.boxShadow = 'none';
+                        if(overlay) overlay.style.boxShadow = `inset ${x}px ${y}px ${blur}px ${rgba}`;
+                    } else {
+                        if(overlay) overlay.style.boxShadow = 'none';
+                        c.style.boxShadow = `${x}px ${y}px ${blur}px ${rgba}`;
+                    }
+                });
+            }
+
+            // Listeners Radius
+            enableRadius.addEventListener('change', (e) => {
+                radiusSettings.classList.toggle('hidden', !e.target.checked);
+                updateRadius();
+            });
+            radiusValue.addEventListener('input', (e) => {
+                radiusValText.textContent = e.target.value + 'px';
+                updateRadius();
+            });
+            radiusModes.forEach(r => r.addEventListener('change', updateRadius));
+
+            // Listeners Ombra
+            enableShadow.addEventListener('change', (e) => {
+                shadowSettings.classList.toggle('hidden', !e.target.checked);
+                updateShadow();
+            });
+            shadowModes.forEach(r => r.addEventListener('change', updateShadow));
+            [shadowAngle, shadowDistance, shadowBlur, shadowOpacity, shadowColor].forEach(input => {
+                input.addEventListener('input', updateShadow);
+            });
+
+            // Pulsante Pulisci
+            let clearConfirmTimeout;
+            clearBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                
+                if (clearBtn.dataset.confirm === 'true') {
+                    // Secondo clic: svuota effettivamente la griglia
+                    gridMode = 9; // Ripristina la griglia standard 3x3 di default
+                    initGrid();
+                    clearBtn.classList.add('hidden');
+                    
+                    // Ripristina lo stato del pulsante
+                    clearBtn.dataset.confirm = 'false';
+                    clearBtn.textContent = 'Svuota griglia';
+                    clearBtn.classList.remove('font-bold', 'text-red-700');
+                    clearTimeout(clearConfirmTimeout);
+                } else {
+                    // Primo clic: chiedi conferma
+                    clearBtn.dataset.confirm = 'true';
+                    clearBtn.textContent = 'Sei sicuro? Clicca per confermare';
+                    clearBtn.classList.add('font-bold', 'text-red-700');
+                    
+                    // Annulla la conferma dopo 3 secondi se non si clicca di nuovo
+                    clearConfirmTimeout = setTimeout(() => {
+                        clearBtn.dataset.confirm = 'false';
+                        clearBtn.textContent = 'Svuota griglia';
+                        clearBtn.classList.remove('font-bold', 'text-red-700');
+                    }, 3000);
+                }
+            });
+
+            // --- ESPORTAZIONE E CONDIVISIONE ---
+
+            // Funzione helper per generare l'immagine
+            async function generateCanvas() {
+                // html-to-image elabora le ombre (CSS inset e drop-shadow) senza creare difetti!
+                const dataUrl = await htmlToImage.toPng(exportArea, {
+                    pixelRatio: 2, // Migliore qualità
+                    backgroundColor: null
+                });
+                
+                return dataUrl;
+            }
+
+            // Download Immagine
+            exportBtn.addEventListener('click', async () => {
+                const originalText = exportBtn.innerHTML;
+                exportBtn.innerHTML = 'Generazione in corso...';
+                exportBtn.disabled = true;
+
+                try {
+                    const dataUrl = await generateCanvas();
+                    const link = document.createElement('a');
+                    link.download = `griglia_foto_${new Date().getTime()}.png`;
+                    link.href = dataUrl;
+                    link.click();
+                    
+                    exportBtn.innerHTML = originalText;
+                    exportBtn.disabled = false;
+                } catch (error) {
+                    console.error("Errore durante l'esportazione:", error);
+                    exportBtn.innerHTML = 'Errore nella generazione!';
+                    exportBtn.classList.remove('bg-indigo-600');
+                    exportBtn.classList.add('bg-red-600');
+                    
+                    setTimeout(() => {
+                        exportBtn.innerHTML = originalText;
+                        exportBtn.classList.remove('bg-red-600');
+                        exportBtn.classList.add('bg-indigo-600');
+                        exportBtn.disabled = false;
+                    }, 3000);
+                }
+            });
+
+            // Condivisione (Web Share API)
+            shareBtn.addEventListener('click', async () => {
+                shareStatus.classList.remove('hidden');
+                shareStatus.textContent = 'Preparazione immagine...';
+                
+                try {
+                    const dataUrl = await generateCanvas();
+                    
+                    // Convertiamo il dataUrl in Blob per la condivisione nativa
+                    const res = await fetch(dataUrl);
+                    const blob = await res.blob();
+                    const file = new File([blob], `griglia_${new Date().getTime()}.png`, { type: 'image/png' });
+                    
+                    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                            try {
+                                await navigator.share({
+                                    title: 'La mia Griglia 3x3',
+                                    text: 'Guarda questa griglia di foto che ho creato!',
+                                    files: [file]
+                                });
+                                shareStatus.textContent = 'Condivisione completata!';
+                            } catch (err) {
+                                // Errore solitamente se l'utente annulla la condivisione
+                                shareStatus.textContent = '';
+                            }
+                        } else {
+                            // Fallback per browser non supportati (es. desktop Firefox)
+                            shareStatus.textContent = 'La condivisione diretta non è supportata su questo browser. Scarica l\'immagine per condividerla.';
+                            shareStatus.classList.add('text-red-500');
+                        }
+                } catch (error) {
+                    console.error("Errore durante la condivisione:", error);
+                    shareStatus.textContent = 'Errore durante la preparazione.';
+                }
+            });
+
+            // Inizializza l'app al caricamento
+            initGrid();
+        });
+    </script>
+</body>
+</html>
