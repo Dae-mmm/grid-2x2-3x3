@@ -1,41 +1,41 @@
 # Grid 2x2 / 3x3
 
-Applicazione web per creare facilmente collage di foto in griglia 2x2 o 3x3, personalizzabili e pronti da esportare come immagine.
+A lightweight web app for creating custom photo collages in a 2x2 or 3x3 grid, with live styling controls and instant export to image.
 
-## Descrizione
+## Description
 
-Questo progetto è una piccola app front-end in HTML, CSS e JavaScript che permette di:
+This project is a small front-end app built with HTML, CSS, and JavaScript. It allows users to:
 
-- caricare fino a 9 foto;
-- creare automaticamente una griglia 2x2 (fino a 4 foto) o 3x3 (da 5 a 9 foto);
-- riordinare le immagini tramite drag & drop;
-- personalizzare bordi, spazi interni, colore di sfondo e sfumature;
-- attivare bordi arrotondati e ombre;
-- esportare il risultato come PNG;
-- condividere direttamente l'immagine tramite Web Share API quando supportato dal browser.
+- upload up to 9 photos;
+- automatically generate a 2x2 layout for up to 4 images or a 3x3 layout for 5 to 9 images;
+- rearrange photos with drag and drop;
+- customize borders, spacing, colors, rounded corners, and shadows;
+- preview the result in real time;
+- export the final composition as a PNG image;
+- share the image directly via the browser when supported.
 
-## Demo
+## Live Demo
 
-Il progetto è disponibile online qui:
+The project is available here:
 
 - https://grid-2x2-3x3.vercel.app
 
-## Funzionalità
+## Features
 
-- Upload multiplo di immagini
-- Griglia dinamica 2x2 / 3x3
-- Drag & drop per scambiare foto tra celle
-- Impostazioni di stile:
-  - bordo esterno
-  - gap interno
-  - colore sfondo/bordo
-  - bordi arrotondati
-  - ombre esterne/interni
-- Anteprima live
-- Download PNG dell'immagine finale
-- Condivisione nativa da browser
+- Multiple image upload
+- Dynamic 2x2 / 3x3 grid layout
+- Drag-and-drop photo reordering
+- Styling controls for:
+  - outer border
+  - inner gap
+  - background/border color
+  - rounded corners
+  - external and internal shadows
+- Live preview
+- PNG export
+- Native browser sharing support
 
-## Tecnologie usate
+## Tech Stack
 
 - HTML5
 - CSS3
@@ -43,48 +43,48 @@ Il progetto è disponibile online qui:
 - Tailwind CSS (via CDN)
 - html-to-image
 
-## Come usare
+## Getting Started
 
-### Opzione 1: aprire direttamente nel browser
+### Option 1: Open directly in the browser
 
-1. Scarica o clona il repository
-2. Apri `index.html` nel tuo browser
+1. Clone or download the repository.
+2. Open `index.html` in your browser.
 
-### Opzione 2: usare un server locale
+### Option 2: Run a local server
 
-Puoi anche avviare un semplice server statico:
+You can also serve the project locally with a simple static server:
 
 ```bash
 python3 -m http.server 8000
 ```
 
-Poi apri nel browser:
+Then open:
 
 ```text
 http://localhost:8000
 ```
 
-## Struttura del progetto
+## Project Structure
 
 ```text
 .
 ├── index.html
 ├── README.md
-└── assets/ (se aggiunte in futuro)
+└── assets/ (optional future additions)
 ```
 
-## Esempio di utilizzo
+## How to Use
 
-1. Carica le tue foto
-2. Personalizza il layout e lo stile
-3. Regola i parametri di bordo, gap, ombre e arrotondamenti
-4. Anteprima in tempo reale
-5. Scarica o condividi il risultato finale
+1. Upload your photos.
+2. Adjust the layout and styling as needed.
+3. Change the border, gap, shadow, and rounded-corner options.
+4. Preview the result live.
+5. Download or share the final image.
 
-## Note
+## Notes
 
-Questo progetto è pensato come applicazione front-end semplice e leggera, senza backend o database. Tutto il lavoro avviene lato browser.
+This project is designed as a simple front-end application with no backend or database. Everything runs directly in the browser.
 
-## Licenza
+## License
 
-Questo progetto non specifica una licenza esplicita nel repository.
+This project does not currently specify an explicit license in the repository.
